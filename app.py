@@ -138,11 +138,6 @@ def main():
             st.write(f"**파일명:** {st.session_state.file_name}")
             st.write(f"**텍스트 조각:** {len(st.session_state.chunks)}개")
             st.write(f"**대화 기록:** {len(st.session_state.history)}개 메시지")
-            
-            # 문서 미리보기
-            with st.expander("문서 내용 미리보기"):
-                preview_text = st.session_state.raw_text[:500] + "..." if len(st.session_state.raw_text) > 500 else st.session_state.raw_text
-                st.text_area("", preview_text, height=200, label_visibility="collapsed")
         
         st.markdown("---")
         st.info("""
@@ -158,86 +153,46 @@ def main():
         - "연구 방법론은 어떻게 되나요?"
         """)
 
-    # 메인 콘텐츠 영역
-    col1, col2 = st.columns([2, 1])
+    # 메인 콘텐츠 영역 - 연구 기반 챗봇
+    st.subheader("💬 연구 기반 챗봇")
     
-    with col1:
-        st.subheader("💬 연구 기반 챗봇")
+    # 채팅 기록 표시
+    for msg in st.session_state.history:
+        with st.chat_message(msg['role']):
+            st.markdown(msg['content'])
+    
+    # 사용자 입력
+    user_input = st.chat_input("연구 내용에 대해 질문해보세요...")
+    
+    if user_input:
+        # 사용자 메시지 추가
+        st.session_state.history.append({'role': 'user', 'content': user_input})
+        with st.chat_message("user"):
+            st.markdown(user_input)
         
-        # 채팅 기록 표시
-        for msg in st.session_state.history:
-            with st.chat_message(msg['role']):
-                st.markdown(msg['content'])
-        
-        # 사용자 입력
-        user_input = st.chat_input("연구 내용에 대해 질문해보세요...")
-        
-        if user_input:
-            # 사용자 메시지 추가
-            st.session_state.history.append({'role': 'user', 'content': user_input})
-            with st.chat_message("user"):
-                st.markdown(user_input)
-            
-            # 응답 생성
-            if st.session_state.chunks:
-                with st.chat_message("assistant"):
-                    with st.spinner("연구 내용을 분석 중..."):
-                        # 관련 문서 검색
-                        relevant_chunks = semantic_search(user_input, st.session_state.chunks)
-                        # 답변 생성
-                        response = generate_response(user_input, relevant_chunks)
-                        
-                        st.markdown(response)
-                        st.session_state.history.append({'role': 'assistant', 'content': response})
-                        
-                        # 참고 문서 표시
-                        with st.expander("🔍 참고 문헌 내용 보기"):
-                            st.write("다음 연구 내용을 참고하여 답변을 생성했습니다:")
-                            for i, chunk in enumerate(relevant_chunks):
-                                st.markdown(f"**참고 내용 {i+1}:**")
-                                st.text(chunk[:300] + "..." if len(chunk) > 300 else chunk)
-                                st.markdown("---")
-            else:
-                warning_msg = "📁 먼저 연구 논문 PDF를 업로드하고 분석해주세요!"
-                st.warning(warning_msg)
-                st.session_state.history.append({'role': 'assistant', 'content': warning_msg})
-
-    with col2:
-        st.subheader("📈 연구 정보")
-        
+        # 응답 생성
         if st.session_state.chunks:
-            # 연구 통계
-            st.metric("분석된 텍스트 조각", len(st.session_state.chunks))
-            st.metric("총 대화 수", len(st.session_state.history))
-            
-            # 진로성숙도 관련 정보
-            st.markdown("### 🎯 진로성숙도 주요 주제")
-            topics = [
-                "진로성숙도 유형",
-                "영향 요인 분석", 
-                "성장 궤적",
-                "교육적 시사점",
-                "정책 제언"
-            ]
-            
-            for topic in topics:
-                st.write(f"• {topic}")
-            
-            # 빠른 질문 버튼
-            st.markdown("### 💡 빠른 질문")
-            quick_questions = [
-                "진로성숙도 유형有哪些?",
-                "주요 영향 요인은?",
-                "연구 방법론 설명",
-                "교육적 시사점은?"
-            ]
-            
-            for q in quick_questions:
-                if st.button(q, key=f"q_{q}"):
-                    st.session_state.history.append({'role': 'user', 'content': q})
-                    st.rerun()
+            with st.chat_message("assistant"):
+                with st.spinner("연구 내용을 분석 중..."):
+                    # 관련 문서 검색
+                    relevant_chunks = semantic_search(user_input, st.session_state.chunks)
+                    # 답변 생성
+                    response = generate_response(user_input, relevant_chunks)
+                    
+                    st.markdown(response)
+                    st.session_state.history.append({'role': 'assistant', 'content': response})
+                    
+                    # 참고 문서 표시
+                    with st.expander("🔍 참고 문헌 내용 보기"):
+                        st.write("다음 연구 내용을 참고하여 답변을 생성했습니다:")
+                        for i, chunk in enumerate(relevant_chunks):
+                            st.markdown(f"**참고 내용 {i+1}:**")
+                            st.text(chunk[:300] + "..." if len(chunk) > 300 else chunk)
+                            st.markdown("---")
         else:
-            st.info("연구 논문을 업로드하면 통계 정보가 여기에 표시됩니다.")
+            warning_msg = "📁 먼저 연구 논문 PDF를 업로드하고 분석해주세요!"
+            st.warning(warning_msg)
+            st.session_state.history.append({'role': 'assistant', 'content': warning_msg})
 
     # 관리 기능
     st.markdown("---")
